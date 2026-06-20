@@ -98,6 +98,7 @@ add_library(rpcs3_core STATIC
 
 target_include_directories(rpcs3_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rpcs3_core PUBLIC rx)
+target_compile_definitions(rpcs3_core PUBLIC RPCSX_DEBUG_BUILD_TAG="${RPCSX_DEBUG_BUILD_TAG}")
 
 target_link_libraries(rpcs3_core PUBLIC
     rpcsx::cpu::cell::ppu # FIXME: remove
@@ -175,6 +176,7 @@ add_library(rpcs3 STATIC
     Input/xinput_pad_handler.cpp
     Input/virtual_pad_handler.cpp
 )
+target_compile_definitions(rpcs3 PUBLIC RPCSX_DEBUG_BUILD_TAG="${RPCSX_DEBUG_BUILD_TAG}")
 
 set_source_files_properties("util/JITLLVM.cpp" "util/JITASM.cpp" PROPERTIES
     COMPILE_FLAGS "$<IF:$<CXX_COMPILER_ID:MSVC>,/GR-,-fno-rtti>"

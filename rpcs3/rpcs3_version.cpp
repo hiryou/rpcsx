@@ -5,6 +5,11 @@
 
 namespace rpcs3
 {
+	namespace
+	{
+		constexpr std::string_view s_debug_build_tag = RPCSX_DEBUG_BUILD_TAG;
+	}
+
 	std::string_view get_branch()
 	{
 		return RPCS3_GIT_BRANCH;
@@ -55,6 +60,10 @@ namespace rpcs3
 		if (is_local_build())
 		{
 			fmt::append(version, " | local_build");
+		}
+		if (!s_debug_build_tag.empty())
+		{
+			fmt::append(version, " | dbg:%s", s_debug_build_tag);
 		}
 		return version;
 	}

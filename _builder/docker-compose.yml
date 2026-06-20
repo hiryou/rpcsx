@@ -1,0 +1,27 @@
+# followed instruction from: https://github.com/hiryou/rpcsx/blob/master/.github/BUILDING.md
+services:
+  rpcsx-builder:
+    build:
+      context: ..
+      dockerfile: _builder/Dockerfile
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+        USERNAME: ${USERNAME:-builder}
+    image: hiryou/rpcsx-builder:local
+    container_name: rpcsx-builder
+    working_dir: /workspace/rpcsx
+    command: ["sleep", "infinity"]
+    init: true
+    stdin_open: true
+    tty: true
+    environment:
+      CCACHE_DIR: /ccache
+    volumes:
+      - ..:/workspace/rpcsx
+      - rpcsx-builder-home:/home/${USERNAME:-builder}
+      - rpcsx-builder-ccache:/ccache
+
+volumes:
+  rpcsx-builder-home:
+  rpcsx-builder-ccache:

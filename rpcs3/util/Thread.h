@@ -5,6 +5,7 @@
 #include "util/shared_ptr.hpp"
 
 #include <string>
+#include <string_view>
 
 // Hardware core layout
 enum class native_core_arrangement : u32
@@ -248,6 +249,10 @@ public:
 			g_tls_this_thread->set_name(std::move(name));
 		}
 	}
+
+	static void set_fatal_context(std::string context);
+	static void clear_fatal_context();
+	static std::string_view get_fatal_context();
 
 	template <typename T>
 	static u64 get_cycles(named_thread<T>& thread)

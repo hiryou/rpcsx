@@ -1739,6 +1739,14 @@ static void append_thread_name(std::string& msg)
 	}
 }
 
+static void append_fatal_context(std::string& msg)
+{
+	if (const auto context = thread_ctrl::get_fatal_context(); !context.empty())
+	{
+		fmt::append(msg, "Crash Context: %s\n", context);
+	}
+}
+
 #ifdef _WIN32
 
 static LONG exception_handler(PEXCEPTION_POINTERS pExp) noexcept
@@ -2005,6 +2013,7 @@ static void signal_handler(int /*sig*/, siginfo_t* info, void* uct) noexcept
 	}
 
 	append_thread_name(msg);
+	append_fatal_context(msg);
 
 	sys_log.fatal("\n%s", msg);
 	sys_log.notice("\n%s", dump_useful_thread_info());
@@ -2025,6 +2034,7 @@ static void sigill_handler(int /*sig*/, siginfo_t* info, void* /*uct*/) noexcept
 	std::string msg = fmt::format("Illegal instruction at %p (%s).\n", info->si_addr, *reinterpret_cast<be_t<u128>*>(info->si_addr));
 
 	append_thread_name(msg);
+	append_fatal_context(msg);
 
 	sys_log.fatal("\n%s", msg);
 	sys_log.notice("\n%s", dump_useful_thread_info());
@@ -2105,7 +2115,24 @@ thread_local DECLARE(thread_ctrl::g_tls_this_thread) = nullptr;
 
 thread_local DECLARE(thread_ctrl::g_tls_error_callback) = nullptr;
 
+thread_local std::string g_tls_fatal_context;
+
 DECLARE(thread_ctrl::g_native_core_layout){native_core_arrangement::undefined};
+
+void thread_ctrl::set_fatal_context(std::string context)
+{
+	g_tls_fatal_context = std::move(context);
+}
+
+void thread_ctrl::clear_fatal_context()
+{
+	g_tls_fatal_context.clear();
+}
+
+std::string_view thread_ctrl::get_fatal_context()
+{
+	return g_tls_fatal_context;
+}
 
 void thread_base::start()
 {

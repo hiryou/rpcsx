@@ -421,11 +421,13 @@ void VKFragmentProgram::Compile()
 	if (g_cfg.video.log_programs)
 		fs::write_file(fs::get_cache_dir() + "shaderlog/FragmentProgram" + std::to_string(id) + ".spirv", fs::rewrite, shader.get_source());
 	handle = shader.compile();
+	rsx_log.notice("Compiled VK fragment shader id=%u handle=%p source_bytes=%u", id, handle, ::size32(shader.get_source()));
 }
 
 void VKFragmentProgram::Delete()
 {
 	shader.destroy();
+	handle = VK_NULL_HANDLE;
 }
 
 void VKFragmentProgram::SetInputs(std::vector<vk::glsl::program_input>& inputs)

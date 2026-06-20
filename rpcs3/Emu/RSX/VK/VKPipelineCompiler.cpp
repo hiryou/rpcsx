@@ -12,6 +12,7 @@ namespace vk
 	std::unique_ptr<named_thread_group<pipe_compiler>> g_pipe_compilers;
 	int g_num_pipe_compilers = 0;
 	atomic_t<int> g_compiler_index{};
+	atomic_t<u64> g_next_job_id{1};
 
 	pipe_compiler::pipe_compiler()
 	{
@@ -36,14 +37,48 @@ namespace vk
 			{
 				if (job.is_graphics_job)
 				{
+					const auto renderpass = vk::get_renderpass(*m_device, job.graphics_data.renderpass_key);
+					const auto context = fmt::format(
+						"[vk-pipe job=%llu] %s | pipe_layout=%p renderpass_key=0x%llx renderpass=%p modules=[%p,%p] attachments=%u samples=%u depth_bounds=%u logic_op=%u inputs=%u",
+						job.job_id,
+						job.debug_label,
+						job.pipe_layout,
+						job.graphics_data.renderpass_key,
+						renderpass,
+						job.graphics_modules[0],
+						job.graphics_modules[1],
+						job.graphics_data.state.cs.attachmentCount,
+						static_cast<u32>(job.graphics_data.state.ms.rasterizationSamples),
+						static_cast<u32>(job.graphics_data.state.ds.depthBoundsTestEnable),
+						static_cast<u32>(job.graphics_data.state.cs.logicOpEnable),
+						::size32(job.inputs));
+
+					thread_ctrl::set_fatal_context(context);
+					rsx_log.notice("%s", context);
+				}
+				else
+				{
+					thread_ctrl::set_fatal_context(fmt::format("[vk-compute job=%llu] pipe_layout=%p", job.job_id, job.pipe_layout));
+				}
+
+				if (job.is_graphics_job)
+				{
 					auto compiled = int_compile_graphics_pipe(job.graphics_data, job.graphics_modules, job.pipe_layout, job.inputs, {});
-					job.callback_func(compiled);
+					if (job.callback_func)
+					{
+						job.callback_func(compiled);
+					}
 				}
 				else
 				{
 					auto compiled = int_compile_compute_pipe(job.compute_data, job.pipe_layout);
-					job.callback_func(compiled);
+					if (job.callback_func)
+					{
+						job.callback_func(compiled);
+					}
 				}
+
+				thread_ctrl::clear_fatal_context();
 			}
 
 			thread_ctrl::wait_on(m_work_queue);
@@ -195,14 +230,48 @@ namespace vk
 		VkShaderModule module_handles[2],
 		VkPipelineLayout pipe_layout,
 		op_flags flags, callback_t callback,
+		std::string debug_label,
 		const std::vector<glsl::program_input>& vs_inputs, const std::vector<glsl::program_input>& fs_inputs)
 	{
-		if (flags == COMPILE_INLINE)
+		if (flags == COMPILE_DEFERRED && vk::get_driver_vendor() == vk::driver_vendor::ARM_MALI)
 		{
-			return int_compile_graphics_pipe(create_info, module_handles, pipe_layout, vs_inputs, fs_inputs);
+			static atomic_t<bool> s_logged_mali_inline = false;
+			if (!s_logged_mali_inline.exchange(true))
+			{
+				rsx_log.warning("Forcing inline Vulkan graphics pipeline compilation on ARM Mali to avoid async driver crashes");
+			}
+
+			flags = COMPILE_INLINE;
 		}
 
-		m_work_queue.push(create_info, pipe_layout, module_handles, vs_inputs, fs_inputs, callback);
+		if (flags == COMPILE_INLINE)
+		{
+			thread_ctrl::set_fatal_context(fmt::format(
+				"[vk-pipe inline] %s | pipe_layout=%p renderpass_key=0x%llx modules=[%p,%p] attachments=%u samples=%u",
+				debug_label,
+				pipe_layout,
+				create_info.renderpass_key,
+				module_handles[0],
+				module_handles[1],
+				create_info.state.cs.attachmentCount,
+				static_cast<u32>(create_info.state.ms.rasterizationSamples)));
+			auto compiled = int_compile_graphics_pipe(create_info, module_handles, pipe_layout, vs_inputs, fs_inputs);
+			thread_ctrl::clear_fatal_context();
+			return compiled;
+		}
+
+		const u64 job_id = g_next_job_id++;
+		rsx_log.notice(
+			"[vk-pipe enqueue=%llu] %s | pipe_layout=%p renderpass_key=0x%llx modules=[%p,%p] attachments=%u samples=%u",
+			job_id,
+			debug_label,
+			pipe_layout,
+			create_info.renderpass_key,
+			module_handles[0],
+			module_handles[1],
+			create_info.state.cs.attachmentCount,
+			static_cast<u32>(create_info.state.ms.rasterizationSamples));
+		m_work_queue.push(create_info, pipe_layout, module_handles, vs_inputs, fs_inputs, callback, std::move(debug_label), job_id);
 		return {};
 	}
 

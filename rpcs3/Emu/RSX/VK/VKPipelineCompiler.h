@@ -84,6 +84,7 @@ namespace vk
 			VkShaderModule module_handles[2],
 			VkPipelineLayout pipe_layout,
 			op_flags flags, callback_t callback = {},
+			std::string debug_label = {},
 			const std::vector<glsl::program_input>& vs_inputs = {},
 			const std::vector<glsl::program_input>& fs_inputs = {});
 
@@ -115,6 +116,8 @@ namespace vk
 			VkPipelineLayout pipe_layout;
 			VkShaderModule graphics_modules[2];
 			std::vector<glsl::program_input> inputs;
+			std::string debug_label;
+			u64 job_id = 0;
 
 			pipe_compiler_job(
 				const vk::pipeline_props& props,
@@ -122,7 +125,9 @@ namespace vk
 				VkShaderModule modules[2],
 				const std::vector<glsl::program_input>& vs_in,
 				const std::vector<glsl::program_input>& fs_in,
-				callback_t func)
+				callback_t func,
+				std::string label,
+				u64 id)
 			{
 				callback_func = func;
 				graphics_data = props;
@@ -130,6 +135,8 @@ namespace vk
 				graphics_modules[0] = modules[0];
 				graphics_modules[1] = modules[1];
 				is_graphics_job = true;
+				debug_label = std::move(label);
+				job_id = id;
 
 				inputs.reserve(vs_in.size() + fs_in.size());
 				inputs.insert(inputs.end(), vs_in.begin(), vs_in.end());

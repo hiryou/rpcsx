@@ -47,11 +47,19 @@ namespace vk
 		{
 			const auto compiler_flags = compile_async ? vk::pipe_compiler::COMPILE_DEFERRED : vk::pipe_compiler::COMPILE_INLINE;
 			VkShaderModule modules[2] = {vertexProgramData.handle, fragmentProgramData.handle};
+			const auto debug_label = fmt::format(
+				"vp_id=%u fp_id=%u vp_handle=%p fp_handle=%p pipe_hash=0x%llx async=%u",
+				vertexProgramData.id,
+				fragmentProgramData.id,
+				vertexProgramData.handle,
+				fragmentProgramData.handle,
+				rpcs3::hash_struct<vk::pipeline_props>(pipelineProperties),
+				static_cast<u32>(compile_async));
 
 			auto compiler = vk::get_pipe_compiler();
 			auto result = compiler->compile(
 				pipelineProperties, modules, common_pipeline_layout,
-				compiler_flags, callback,
+				compiler_flags, callback, debug_label,
 				vertexProgramData.uniforms,
 				fragmentProgramData.uniforms);
 
